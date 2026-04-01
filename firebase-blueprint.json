@@ -1,0 +1,116 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile information",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "displayName": { "type": "string" },
+        "role": { "type": "string", "enum": ["patient", "admin"] },
+        "photoURL": { "type": "string" }
+      },
+      "required": ["uid", "email", "role"]
+    },
+    "DoctorProfile": {
+      "title": "Doctor Profile",
+      "description": "Information about the doctor and clinic",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "image": { "type": "string" },
+        "qualifications": { "type": "string" },
+        "certifications": { "type": "string" },
+        "experience": { "type": "string" },
+        "specialization": { "type": "string" },
+        "address": { "type": "string" },
+        "phone": { "type": "string" },
+        "email": { "type": "string" },
+        "timings": { "type": "string" },
+        "maxAppointmentsPerDay": { "type": "number" },
+        "shifts": {
+          "type": "object",
+          "properties": {
+            "morning": {
+              "type": "object",
+              "properties": {
+                "start": { "type": "string" },
+                "end": { "type": "string" }
+              }
+            },
+            "evening": {
+              "type": "object",
+              "properties": {
+                "start": { "type": "string" },
+                "end": { "type": "string" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Appointment": {
+      "title": "Appointment",
+      "description": "Appointment booking details",
+      "type": "object",
+      "properties": {
+        "patientId": { "type": "string" },
+        "patientName": { "type": "string" },
+        "date": { "type": "string" },
+        "shift": { "type": "string", "enum": ["morning", "evening"] },
+        "status": { "type": "string", "enum": ["pending", "accepted", "rejected", "rescheduled"] },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["patientId", "date", "shift", "status"]
+    },
+    "Report": {
+      "title": "Report",
+      "description": "Medical report for a patient",
+      "type": "object",
+      "properties": {
+        "patientId": { "type": "string" },
+        "title": { "type": "string" },
+        "fileUrl": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["patientId", "title", "fileUrl"]
+    },
+    "Review": {
+      "title": "Review",
+      "description": "Patient review and rating",
+      "type": "object",
+      "properties": {
+        "patientId": { "type": "string" },
+        "patientName": { "type": "string" },
+        "rating": { "type": "number" },
+        "text": { "type": "string" },
+        "imageUrl": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["patientId", "rating", "text"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profiles"
+    },
+    "/doctorProfile/main": {
+      "schema": "DoctorProfile",
+      "description": "Single doctor profile and clinic settings"
+    },
+    "/appointments/{appointmentId}": {
+      "schema": "Appointment",
+      "description": "Appointment bookings"
+    },
+    "/reports/{reportId}": {
+      "schema": "Report",
+      "description": "Patient medical reports"
+    },
+    "/reviews/{reviewId}": {
+      "schema": "Review",
+      "description": "Patient reviews"
+    }
+  }
+}

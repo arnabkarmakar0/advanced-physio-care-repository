@@ -1,0 +1,179 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: userId
+    // Fields:
+    //   - uid: string (required)
+    //   - email: string (required)
+    //   - displayName: string (optional)
+    //   - role: string (required, 'patient' or 'admin')
+    //   - photoURL: string (optional)
+    //
+    // Collection: doctorProfile
+    // Document ID: 'main'
+    // Fields:
+    //   - name: string
+    //   - image: string
+    //   - qualifications: string
+    //   - certifications: string
+    //   - experience: string
+    //   - specialization: string
+    //   - address: string
+    //   - phone: string
+    //   - email: string
+    //   - timings: string
+    //   - maxAppointmentsPerDay: number
+    //   - shifts: map
+    //
+    // Collection: appointments
+    // Document ID: auto-generated
+    // Fields:
+    //   - patientId: string (required)
+    //   - patientName: string
+    //   - mobileNumber: string
+    //   - serialNumber: number
+    //   - date: string (required)
+    //   - shift: string (required, 'morning' or 'evening')
+    //   - status: string (required, 'pending', 'accepted', 'rejected', 'rescheduled')
+    //   - createdAt: timestamp
+    //
+    // Collection: reports
+    // Document ID: auto-generated
+    // Fields:
+    //   - patientId: string (required)
+    //   - title: string
+    //   - fileUrl: string
+    //   - createdAt: timestamp
+    //
+    // Collection: reviews
+    // Document ID: auto-generated
+    // Fields:
+    //   - patientId: string (required)
+    //   - patientName: string
+    //   - rating: number (1-5)
+    //   - text: string
+    //   - imageUrl: string (optional)
+    //   - createdAt: timestamp
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && 
+        (
+          (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
+           get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin') ||
+          request.auth.token.email == "arnabkarmakar0@gmail.com"
+        );
+    }
+
+    function isDocOwner(data) {
+      return isAuthenticated() && request.auth.uid == data.patientId;
+    }
+
+    match /doctorProfile/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /faqs/{faqId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidUser(data) {
+      return data.uid is string && 
+             data.email is string && isValidEmail(data.email) &&
+             data.role in ['patient', 'admin'];
+    }
+
+    function isValidAppointment(data) {
+      return data.patientId is string &&
+             data.date is string &&
+             data.shift in ['morning', 'evening'] &&
+             data.status in ['pending', 'accepted', 'rejected', 'rescheduled'] &&
+             (data.createdAt is timestamp || data.createdAt == null);
+    }
+
+    function isValidReport(data) {
+      return data.patientId is string &&
+             data.title is string &&
+             data.fileUrl is string &&
+             (data.createdAt is timestamp || data.createdAt == null);
+    }
+
+    function isValidReview(data) {
+      return data.patientId is string &&
+             data.rating is number && data.rating >= 1 && data.rating <= 5 &&
+             data.text is string && data.text.size() < 1000;
+    }
+
+    match /users/{userId} {
+      allow read: if isAuthenticated() && (isOwner(userId) || isAdmin());
+      allow create: if isAuthenticated() && isOwner(userId) && isValidUser(request.resource.data) && (request.resource.data.role == 'patient' || isAdmin());
+      allow update: if isAuthenticated() && (isOwner(userId) || isAdmin()) && isValidUser(request.resource.data) && (request.resource.data.role == resource.data.role || isAdmin());
+    }
+
+    match /appointments/{appointmentId} {
+      // Allow read for all authenticated users to enable availability checks
+      // Note: This allows patients to see other patients' appointment times/status
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isDocOwner(request.resource.data) && isValidAppointment(request.resource.data);
+      allow update: if isAuthenticated() && (isDocOwner(resource.data) || isAdmin()) && isValidAppointment(request.resource.data);
+      allow delete: if isAuthenticated() && (isDocOwner(resource.data) || isAdmin());
+    }
+
+    match /reports/{reportId} {
+      allow read: if isAuthenticated() && (isDocOwner(resource.data) || isAdmin());
+      allow create: if isAuthenticated() && (isDocOwner(request.resource.data) || isAdmin()) && isValidReport(request.resource.data);
+      allow update: if isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    match /gallery/{imageId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /messages/{messageId} {
+      allow read: if isAdmin();
+      allow create: if true; // Allow anyone to send messages
+      allow delete: if isAdmin();
+    }
+
+    match /reviews/{reviewId} {
+      allow read: if true;
+      allow create: if isAuthenticated() && isDocOwner(request.resource.data) && isValidReview(request.resource.data);
+      allow update: if isAuthenticated() && isDocOwner(resource.data) && isValidReview(request.resource.data);
+      allow delete: if isAdmin();
+    }
+  }
+}
